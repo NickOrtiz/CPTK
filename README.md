@@ -58,12 +58,13 @@ CLAUDE.md
   tickets/
 .claude/
   settings.json
+.mcp.json
 ```
 
-and adds a `.gitignore` entry for `.cptk/` — the whole directory is local-only and never touches shared repo history. Only `CLAUDE.md` and `.claude/settings.json` are meant to be committed:
+and adds a `.gitignore` entry for `.cptk/` — the whole directory is local-only and never touches shared repo history. Only `CLAUDE.md`, `.claude/settings.json` and `.mcp.json` are meant to be committed:
 
 ```bash
-git add CLAUDE.md .claude .gitignore
+git add CLAUDE.md .claude .mcp.json .gitignore
 git commit -m "Add CPTK project scaffolding"
 ```
 
@@ -78,6 +79,33 @@ Edit `CLAUDE.md` and `.cptk/project-config.md` with the real project commands, a
 This matters because of how Claude Code permissions work: a subagent's `permissionMode: acceptEdits` (used by `implementer` and `debugger`) auto-approves file edits, but it does **not** auto-approve arbitrary Bash commands. Any validation command not covered by an `allow` rule — in this file or in `global/settings.json` — stops the session and waits for interactive approval, every time it runs. For one ticket that's a minor nuisance; across several parallel worktrees it means every session stalls waiting on you, which defeats the point of running them unattended.
 
 `global/settings.json` (copied to `~/.claude/settings.json`) ships with a baseline of common cross-ecosystem validation commands (`npm run lint`, `pytest`, `go test ./...`, `cargo test`, etc.) already allow-listed. Treat that as a starting point, not a substitute for the project-specific list in `.claude/settings.json`.
+
+### Cross-browser checks
+
+`/start-ticket` checks UI changes in Chrome, Firefox, Safari and Edge. `cptk-init` writes a `.mcp.json` with one Playwright MCP server per browser:
+
+| Browser | MCP server | Engine |
+|---|---|---|
+| Chrome | `browser-chrome` | Your installed Google Chrome |
+| Firefox | `browser-firefox` | Playwright's Firefox build |
+| Safari | `browser-safari` | Playwright's WebKit build |
+| Edge | `browser-edge` | Microsoft Edge |
+
+Install the browsers once per machine. Playwright MCP needs Node 18 or later.
+
+```bash
+npx playwright install firefox webkit msedge
+```
+
+`.claude/settings.json` enables these four servers and allow-lists their tools, so browser checks do not stop for approval. Each server runs headless with `--isolated`, which keeps the browser profile in memory. Parallel worktrees therefore never fight over one profile on disk.
+
+To drop a browser for one project, remove it from the "Browser matrix" section of `.cptk/project-config.md`. To change the list for one ticket, fill in the "Browsers" line in that ticket's context file.
+
+Some limits apply:
+
+- **Safari is WebKit, not Safari.** WebKit is the engine inside Safari, so it catches most Safari layout and JavaScript bugs. It does not cover Safari-only features or iOS. `/start-ticket` lists a real-Safari check for you when a change depends on them.
+- **Chrome and Edge are only as current as your machine.** They use the installed branded browsers, so keep them updated.
+- **Firefox and WebKit follow the Playwright MCP version.** `.mcp.json` pins `@playwright/mcp@0.0.83`. Raise that version to get newer Firefox and WebKit builds, then run the install command again.
 
 ## Create a ticket worktree
 
@@ -210,7 +238,7 @@ Read-oriented accessibility review with emphasis on semantics, keyboard behavior
 ## Included skills
 
 ### /start-ticket
-Runs the normal ticket workflow: inspect context, research, implement, validate, independent review, fix findings, hand off. For UI/frontend changes it also drives the app in a real browser directly in the main session before handoff — subagents have no browser access, so passing tests/build is never treated as proof the UI works — and delegates to `accessibility-reviewer` when interaction or markup changed. Writes `.cptk/tickets/<id>.status` on completion (see `cptk-status` above).
+Runs the normal ticket workflow: inspect context, research, implement, validate, independent review, fix findings, hand off. For UI/frontend changes it also drives the app in Chrome, Firefox, Safari (WebKit) and Edge directly in the main session before handoff (see [Cross-browser checks](#cross-browser-checks)) — subagents have no browser access, so passing tests/build is never treated as proof the UI works — and delegates to `accessibility-reviewer` when interaction or markup changed. Writes `.cptk/tickets/<id>.status` on completion (see `cptk-status` above).
 
 ### /review-ticket
 Performs an independent review against the ticket and current diff. Writes `.cptk/tickets/<id>.status` on completion.

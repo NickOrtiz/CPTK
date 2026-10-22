@@ -31,6 +31,7 @@ Known files, components, APIs, prior implementations, constraints, or decisions.
 
 - Automated:
 - Browser/manual:
+- Browsers (leave blank to use the project's browser matrix):
 - Accessibility:
 - Responsive:
 

@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "browser-chrome": {
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@0.0.83", "--browser", "chrome", "--isolated", "--headless"]
+    },
+    "browser-firefox": {
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@0.0.83", "--browser", "firefox", "--isolated", "--headless"]
+    },
+    "browser-safari": {
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@0.0.83", "--browser", "webkit", "--isolated", "--headless"]
+    },
+    "browser-edge": {
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@0.0.83", "--browser", "msedge", "--isolated", "--headless"]
+    }
+  }
+}

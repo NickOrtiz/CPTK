@@ -29,6 +29,7 @@ copy_if_missing() {
 copy_if_missing "$TOOLKIT_ROOT/templates/CLAUDE.md" "CLAUDE.md"
 copy_if_missing "$TOOLKIT_ROOT/templates/project-config.md" ".cptk/project-config.md"
 copy_if_missing "$TOOLKIT_ROOT/templates/project-settings.json" ".claude/settings.json"
+copy_if_missing "$TOOLKIT_ROOT/templates/mcp.json" ".mcp.json"
 
 ensure_gitignore_entry() {
   local entry="$1"
@@ -50,8 +51,8 @@ echo "Initialized CPTK context in:"
 echo "  $REPO_ROOT"
 echo
 echo ".cptk/ is gitignored entirely — ticket context and status files stay local"
-echo "and never touch shared repo history. Only CLAUDE.md and .claude/settings.json"
-echo "are meant to be committed."
+echo "and never touch shared repo history. Only CLAUDE.md, .claude/settings.json"
+echo "and .mcp.json are meant to be committed."
 echo
 echo "Next:"
 echo "  1. Edit CLAUDE.md"
@@ -59,4 +60,7 @@ echo "  2. Edit .cptk/project-config.md with the project's real validation comma
 echo "  3. Edit .claude/settings.json so permissions.allow lists those same commands"
 echo "     (unlisted Bash commands prompt for approval every time, which defeats"
 echo "     running tickets unattended in parallel worktrees)"
-echo "  4. Create a ticket with: $TOOLKIT_ROOT/scripts/cptk-ticket TICKET-ID short-name"
+echo "  4. Install the browsers for cross-browser checks (once per machine):"
+echo "       npx playwright install firefox webkit msedge"
+echo "     Chrome checks use your installed Google Chrome."
+echo "  5. Create a ticket with: $TOOLKIT_ROOT/scripts/cptk-ticket TICKET-ID short-name"
