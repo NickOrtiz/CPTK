@@ -76,6 +76,8 @@ Edit `CLAUDE.md` and `.cptk/project-config.md` with the real project commands, a
 
 `.claude/settings.json` ships with a few example `npm` entries. **Replace them with the project's actual validation commands** (the same ones you documented in `.cptk/project-config.md`) — different package manager, different script names, a Makefile target, `pytest`, `cargo test`, whatever the project really runs.
 
+**Keep the four `mcp__browser-*` entries in that list.** They let the browser checks run without approval prompts. See [Cross-browser checks](#cross-browser-checks).
+
 This matters because of how Claude Code permissions work: a subagent's `permissionMode: acceptEdits` (used by `implementer` and `debugger`) auto-approves file edits, but it does **not** auto-approve arbitrary Bash commands. Any validation command not covered by an `allow` rule — in this file or in `global/settings.json` — stops the session and waits for interactive approval, every time it runs. For one ticket that's a minor nuisance; across several parallel worktrees it means every session stalls waiting on you, which defeats the point of running them unattended.
 
 `global/settings.json` (copied to `~/.claude/settings.json`) ships with a baseline of common cross-ecosystem validation commands (`npm run lint`, `pytest`, `go test ./...`, `cargo test`, etc.) already allow-listed. Treat that as a starting point, not a substitute for the project-specific list in `.claude/settings.json`.
@@ -100,6 +102,32 @@ npx playwright install firefox webkit msedge
 `.claude/settings.json` enables these four servers and allow-lists their tools, so browser checks do not stop for approval. Each server runs headless with `--isolated`, which keeps the browser profile in memory. Parallel worktrees therefore never fight over one profile on disk.
 
 To drop a browser for one project, remove it from the "Browser matrix" section of `.cptk/project-config.md`. To change the list for one ticket, fill in the "Browsers" line in that ticket's context file.
+
+#### Projects initialized before cross-browser checks
+
+`cptk-init` never overwrites existing files, so running it again in an older project adds `.mcp.json` but leaves `.claude/settings.json` as it was. Add these entries to that file by hand:
+
+```json
+"enabledMcpjsonServers": [
+  "browser-chrome",
+  "browser-firefox",
+  "browser-safari",
+  "browser-edge"
+],
+```
+
+and, inside `permissions.allow`:
+
+```json
+"mcp__browser-chrome",
+"mcp__browser-firefox",
+"mcp__browser-safari",
+"mcp__browser-edge"
+```
+
+Then copy the updated `start-ticket` skill into `~/.claude/skills/` again, as in [Install the personal Claude defaults](#install-the-personal-claude-defaults).
+
+#### Limits
 
 Some limits apply:
 
