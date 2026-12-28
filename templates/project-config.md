@@ -52,6 +52,15 @@ Leave this blank if you do not use Blast Radius. `/start-ticket` then skips it.
 - Tool:
 - Inventory:
 
+## Double Take (optional)
+
+Leave this blank if you do not use Double Take. `/start-ticket` then skips it.
+
+- Tool:
+- Site:
+- Pages:
+- Options:
+
 ## Architecture notes
 
 - Key directories:

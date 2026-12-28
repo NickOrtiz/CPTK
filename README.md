@@ -77,11 +77,11 @@ Edit `CLAUDE.md` and `.cptk/project-config.md` with the real project commands, a
 If you are Claude and someone asks you to set up a project with CPTK, work through this list in the project's main checkout:
 
 1. Look at the project before you change anything: its package manager, scripts, framework and existing `CLAUDE.md`.
-2. If it is a WordPress project, ask whether to use Blast Radius, and ask for the path to the tool if you do not have it. Do not ask for other projects.
-3. Run `cptk-init`. Add `--blast-radius <path>` if the answer was yes.
+2. If it is a WordPress project, ask whether to use Blast Radius. For any website, ask whether to use Double Take. Ask for the path to each tool if you do not have it.
+3. Run `cptk-init`. Add `--blast-radius <path>` and `--double-take <path>` for the tools that the person wants.
 4. Fill in `CLAUDE.md` and `.cptk/project-config.md` with commands that exist in the project. Leave a line blank if you do not know the answer. Do not guess.
 5. Put the same validation commands in `permissions.allow` in `.claude/settings.json`. Keep the `mcp__browser-*` entries.
-6. If Blast Radius is on, follow the inventory steps that `cptk-init` prints. The site must be running. Set `Inventory` only after the file exists.
+6. If Blast Radius is on, follow the inventory steps that `cptk-init` prints. The site must be running. Set `Inventory` only after the file exists. If Double Take is on, install it and fill in `Site`. Fill in `Pages` if there is no inventory.
 7. Check that `~/.claude/skills` and `~/.claude/agents` hold the CPTK files. If they are missing or out of date, say so and ask before you copy them.
 8. Report what you set up, what you left blank, and what the person still has to do. Do not commit unless they ask.
 
@@ -186,6 +186,49 @@ The permission stops approval prompts in unattended sessions. It holds a path on
 
 Tickets record the branch they started from on a `Base` line, which `cptk-ticket` fills in. For a ticket made before this line existed, add it by hand: `- Base: develop`.
 
+### Optional: Double Take
+
+[Double Take](https://github.com/NickOrtiz/DoubleTake) is a separate tool that photographs a website before and after a ticket and shows which pages really changed. CPTK works without it, and it works without Blast Radius. Together, they give QA one checklist with pictures.
+
+To get it, you need Node 24 or later and pnpm:
+
+```bash
+git clone https://github.com/NickOrtiz/DoubleTake.git
+cd DoubleTake && pnpm install && pnpm exec playwright install chromium
+```
+
+To turn it on, run this in the project's main checkout:
+
+```bash
+/path/to/cptk/scripts/cptk-init --double-take /path/to/double-take
+```
+
+You can give `--blast-radius` in the same command. Then fill in the section in `.cptk/project-config.md`:
+
+```markdown
+## Double Take (optional)
+
+- Tool: /path/to/double-take
+- Site: https://example.test
+- Pages:
+- Options: --block-outside --allow images.example.com
+```
+
+- `Site` is the address of the site that runs the main checkout.
+- `Pages` is a JSON list, such as `["/", "/about/"]`. Leave it blank if Blast Radius has an `Inventory`, because that file already lists every page.
+- `Options` are extra options for saving pictures. Both are optional.
+
+**Each ticket needs a site that runs its own worktree.** A site that runs the main checkout does not show the ticket's changes. Give the address when you create the ticket:
+
+```bash
+/path/to/cptk/scripts/cptk-ticket ABC-123 hero --base develop \
+  --path "~/Local Sites/project-hero/app/public/wp-content" --site https://project-hero.test
+```
+
+If a ticket has no such site, `/start-ticket` says that Double Take did not run and continues.
+
+`/start-ticket` saves the "before" pictures before it changes any file. For a site with 240 pages, expect about 7 minutes and 400 MB for each ticket. The pictures are in the ticket's `.cptk/` folder, and `cptk-clean` removes them with the worktree.
+
 ## Create a ticket worktree
 
 ```bash
@@ -212,13 +255,14 @@ Inside the new worktree it creates:
 
 ### Choosing the path, branch and base
 
-Three options work in both single and `--multi` mode:
+Four options work in both single and `--multi` mode:
 
 | Option | Default | Use it when |
 |---|---|---|
 | `--base <branch>` | the current branch | You start from a branch other than the one checked out. The old third positional argument still works. |
 | `--branch <name>` | `feature/<ticket-id>-<short-name>` | The project names branches its own way, such as `team/hero`. |
 | `--path <dir>` | `../<project>-<ticket-id>-<short-name>` | The worktree must live somewhere specific. For example, a local WordPress site serves only its own `wp-content`, so each ticket gets a cloned site and its worktree goes in that clone's `wp-content`. |
+| `--site <address>` | blank | A local site runs this worktree. Double Take photographs it (see [Optional: Double Take](#optional-double-take)). |
 
 ```bash
 /path/to/cptk/scripts/cptk-ticket 19813778 hero \
@@ -327,6 +371,9 @@ Runs the project's documented validation commands and reports failures clearly.
 
 ### /blast-radius (optional)
 Lists the WordPress pages a ticket can affect and gives QA a short checklist. It needs the separate Blast Radius tool. Projects that do not set it up are not affected (see [Optional: Blast Radius](#optional-blast-radius)).
+
+### /double-take (optional)
+Saves pictures of the site before a ticket starts, then shows which pages really changed. It needs the separate Double Take tool. Projects that do not set it up are not affected (see [Optional: Double Take](#optional-double-take)).
 
 ### /integrate
 Helps integrate already-reviewed ticket branches. It does not push, force-push, or delete branches.

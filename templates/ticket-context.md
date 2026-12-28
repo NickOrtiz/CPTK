@@ -10,6 +10,7 @@ If set, `/start-ticket` and `/review-ticket` fetch this task's current title, de
 ## Base
 
 - Base: {{BASE}}
+- Site (optional, the address of the local site that runs this worktree): {{SITE}}
 
 ## Goal
 

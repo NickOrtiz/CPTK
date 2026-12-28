@@ -25,12 +25,14 @@ Also read:
 
 1. Confirm the repository/branch/worktree state with `git status --short --branch`.
 2. Read the ticket completely.
+   - Optional: if `.cptk/project-config.md` (here, or in the main checkout when this worktree has no copy) has a "Double Take" section with a `Tool` path, run `/double-take $ARGUMENTS before` now, before anyone changes a file. If it fails or does not run, report that and continue. If there is no `Tool` path, skip this and do not mention it.
 3. Delegate focused codebase investigation to the `researcher` agent when repository discovery is needed.
 4. Resolve ordinary implementation questions from existing code and documented project conventions.
 5. Escalate only genuinely product-, architecture-, scope-, security-, or destructive-operation decisions.
 6. Delegate implementation to the `implementer` agent or perform it in the main session when delegation would add unnecessary overhead.
 7. Run `/validate`.
    - Optional: if `.cptk/project-config.md` (here, or in the main checkout when this worktree has no copy) has a "Blast Radius" section with a `Tool` path, also run `/blast-radius $ARGUMENTS`. Add the pages it lists to the browser check in step 8. If it fails, report that and continue. If there is no `Tool` path, skip this and do not mention it.
+   - Optional: if you ran `/double-take $ARGUMENTS before`, now run `/double-take $ARGUMENTS check`. Look into every change that the ticket does not explain. Its results do not replace step 8.
 8. If the ticket touches UI, frontend behavior, or visual output, verify it directly yourself in real browsers before continuing: start the project's dev server (use the project's own launch skill, or Claude Code's built-in `run` skill, when available) and exercise the changed behavior in every browser in the matrix (see [Browser matrix](#browser-matrix)). `implementer` and `reviewer` subagents cannot do this — passing type-checks/tests/build is not evidence the UI actually works. Perform this in the main session, not a subagent.
 9. Delegate an independent review to the `reviewer` agent.
 10. If frontend interaction or UI behavior changed, also delegate to the `accessibility-reviewer` agent.
@@ -87,7 +89,7 @@ STATUS: READY FOR HUMAN REVIEW
 - or why browser verification did not apply
 
 ## Pages to check
-- only if Blast Radius ran: the checklist from its report, or the error if it failed
+- only if Blast Radius or Double Take ran: the checklist, or the error if a tool failed. Use the Double Take checklist if there is one, because it includes the Blast Radius checklist
 
 ## Review result
 - ...

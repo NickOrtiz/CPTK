@@ -9,6 +9,7 @@ usage() {
   echo "  --base <branch>    Branch to start from (default: the current branch)" >&2
   echo "  --path <dir>       Where to create the worktree (default: ../<project>-<ticket-id>-<short-name>)." >&2
   echo "                     The directory must not exist, or must be empty." >&2
+  echo "  --site <address>   Address of the local site that runs this worktree, if there is one." >&2
   echo "  --branch <name>    Name of the new branch (default: feature/<ticket-id>-<short-name>)" >&2
   echo >&2
   echo "Example: cptk-ticket ABC-123 hero develop" >&2
@@ -22,6 +23,7 @@ SUB_TICKETS=()
 BASE_BRANCH=""
 WORKTREE_PATH=""
 BRANCH_NAME=""
+SITE=""
 POSITIONAL=()
 
 if [[ "${1:-}" == "--multi" ]]; then
@@ -31,12 +33,13 @@ fi
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --base|--path|--branch)
+    --base|--path|--branch|--site)
       [[ $# -lt 2 || -z "$2" ]] && usage
       case "$1" in
         --base) BASE_BRANCH="$2" ;;
         --path) WORKTREE_PATH="$2" ;;
         --branch) BRANCH_NAME="$2" ;;
+        --site) SITE="$2" ;;
       esac
       shift 2
       ;;
@@ -157,14 +160,16 @@ scaffold_ticket_file() {
   local file="$WORKTREE/.cptk/tickets/${id}.md"
 
   # Branch names contain slashes and can contain &, which sed would treat as special.
-  local base
+  local base site
   base="$(printf '%s' "$BASE_BRANCH" | sed -e 's/[\\/&]/\\&/g')"
+  site="$(printf '%s' "$SITE" | sed -e 's/[\\/&]/\\&/g')"
 
   if [[ ! -e "$file" ]]; then
     sed \
       -e "s/{{TICKET_ID}}/${id}/g" \
       -e "s/{{TITLE}}/${title}/g" \
       -e "s/{{BASE}}/${base}/g" \
+      -e "s/{{SITE}}/${site}/g" \
       "$TOOLKIT_ROOT/templates/ticket-context.md" > "$file"
   fi
 

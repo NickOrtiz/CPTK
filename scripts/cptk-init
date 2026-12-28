@@ -2,22 +2,28 @@
 set -euo pipefail
 
 usage() {
-  echo "Usage: cptk-init [--blast-radius <path>]" >&2
+  echo "Usage: cptk-init [--blast-radius <path>] [--double-take <path>]" >&2
   echo >&2
   echo "  --blast-radius <path>  Turn on the optional Blast Radius step. <path> is the" >&2
   echo "                         folder that holds the Blast Radius repository." >&2
+  echo "  --double-take <path>   Turn on the optional Double Take step. <path> is the" >&2
+  echo "                         folder that holds the Double Take repository." >&2
 }
 
 BLAST_RADIUS=""
+DOUBLE_TAKE=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --blast-radius)
+    --blast-radius|--double-take)
       if [[ $# -lt 2 || -z "$2" ]]; then
         usage
         exit 1
       fi
-      BLAST_RADIUS="${2/#\~/$HOME}"
+      case "$1" in
+        --blast-radius) BLAST_RADIUS="${2/#\~/$HOME}" ;;
+        --double-take) DOUBLE_TAKE="${2/#\~/$HOME}" ;;
+      esac
       shift 2
       ;;
     -h|--help)
@@ -32,18 +38,22 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# Check everything before creating any file.
-if [[ -n "$BLAST_RADIUS" ]]; then
-  if [[ ! -f "$BLAST_RADIUS/src/cli.ts" ]]; then
-    echo "cptk-init: no Blast Radius tool in $BLAST_RADIUS (src/cli.ts is missing)." >&2
+# Prints the full path of a tool, or stops. This runs before any file is created.
+tool_path() {
+  local name="$1" package="$2" folder="$3"
+  if [[ ! -f "$folder/src/cli.ts" ]] || ! grep -q "\"name\": \"$package\"" "$folder/package.json" 2>/dev/null; then
+    echo "cptk-init: $folder does not hold the $name repository." >&2
     exit 1
   fi
   if ! command -v node >/dev/null 2>&1; then
-    echo "cptk-init: Blast Radius needs Node, and node is not on your PATH." >&2
+    echo "cptk-init: $name needs Node, and node is not on your PATH." >&2
     exit 1
   fi
-  BLAST_RADIUS="$(cd "$BLAST_RADIUS" && pwd)"
-fi
+  (cd "$folder" && pwd)
+}
+
+if [[ -n "$BLAST_RADIUS" ]]; then BLAST_RADIUS="$(tool_path "Blast Radius" "blast-radius" "$BLAST_RADIUS")"; fi
+if [[ -n "$DOUBLE_TAKE" ]]; then DOUBLE_TAKE="$(tool_path "Double Take" "double-take" "$DOUBLE_TAKE")"; fi
 
 TOOLKIT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -91,19 +101,20 @@ ensure_gitignore_entry() {
 ensure_gitignore_entry ".cptk/"
 
 # Fills in blank values only. It never replaces a value that someone already set.
-if [[ -n "$BLAST_RADIUS" ]]; then
-  node - "$BLAST_RADIUS" <<'JS'
+# Arguments: the section name, the tool's path, its other settings, and the commands to allow. Lists use commas.
+set_up_tool() {
+  node - "$@" <<'JS'
 const fs = require("fs");
-const tool = process.argv[2];
+const [name, tool, others, commands] = process.argv.slice(2);
 
 const config = ".cptk/project-config.md";
 const text = fs.readFileSync(config, "utf8");
 const lines = text.split("\n");
-const start = lines.findIndex((l) => /^## Blast Radius\b/.test(l));
+const start = lines.findIndex((l) => l === `## ${name}` || l.startsWith(`## ${name} `));
 let inUse = tool;
-let message = `set:     Blast Radius in ${config}`;
+let message = `set:     ${name} in ${config}`;
 if (start === -1) {
-  fs.writeFileSync(config, `${text.trimEnd()}\n\n## Blast Radius (optional)\n\n- Tool: ${tool}\n- Inventory:\n`);
+  fs.writeFileSync(config, `${text.trimEnd()}\n\n## ${name} (optional)\n\n- Tool: ${tool}\n${others.split(",").map((o) => `- ${o}:\n`).join("")}`);
 } else {
   const next = lines.findIndex((l, i) => i > start && /^## /.test(l));
   const end = next === -1 ? lines.length : next;
@@ -111,7 +122,7 @@ if (start === -1) {
   const current = at === -1 ? "" : lines[at].slice("- Tool:".length).trim();
   if (current) {
     inUse = current;
-    message = current === tool ? `exists:  Blast Radius in ${config}` : `kept:    ${config} already uses Blast Radius at ${current}`;
+    message = current === tool ? `exists:  ${name} in ${config}` : `kept:    ${config} already uses ${name} at ${current}`;
   } else {
     if (at === -1) lines.splice(start + 1, 0, "", `- Tool: ${tool}`);
     else lines[at] = `- Tool: ${tool}`;
@@ -121,23 +132,27 @@ if (start === -1) {
 console.log(message);
 
 const settings = ".claude/settings.json";
-const rule = `Bash(node "${inUse}/src/cli.ts" analyze *)`;
+const rules = commands.split(",").map((c) => `Bash(node "${inUse}/src/cli.ts" ${c} *)`);
 try {
   const json = JSON.parse(fs.readFileSync(settings, "utf8"));
   json.permissions ??= {};
   json.permissions.allow ??= [];
-  if (json.permissions.allow.includes(rule)) console.log(`exists:  Blast Radius permission in ${settings}`);
+  const missing = rules.filter((r) => !json.permissions.allow.includes(r));
+  if (!missing.length) console.log(`exists:  ${name} permission in ${settings}`);
   else {
-    json.permissions.allow.push(rule);
+    json.permissions.allow.push(...missing);
     fs.writeFileSync(settings, `${JSON.stringify(json, null, 2)}\n`);
-    console.log(`added:   Blast Radius permission in ${settings}`);
+    console.log(`added:   ${name} permission in ${settings}`);
   }
 } catch (error) {
   console.log(`WARNING: could not change ${settings} (${error.message}).`);
-  console.log(`         Add this to permissions.allow by hand: ${JSON.stringify(rule)}`);
+  for (const r of rules) console.log(`         Add this to permissions.allow by hand: ${JSON.stringify(r)}`);
 }
 JS
-fi
+}
+
+if [[ -n "$BLAST_RADIUS" ]]; then set_up_tool "Blast Radius" "$BLAST_RADIUS" "Inventory" "analyze"; fi
+if [[ -n "$DOUBLE_TAKE" ]]; then set_up_tool "Double Take" "$DOUBLE_TAKE" "Site,Pages,Options" "save,compare"; fi
 
 echo
 echo "Initialized CPTK context in:"
@@ -171,7 +186,24 @@ if [[ -n "$BLAST_RADIUS" ]]; then
   echo "The site must be running in Local. For other sites and for HTTPS, see the Blast Radius README."
   echo "Then set Inventory in $REPO_ROOT/.cptk/project-config.md to:"
   echo "  $BLAST_RADIUS/.local/<site>/inventory.json"
+fi
+
+if [[ -n "$DOUBLE_TAKE" ]]; then
   echo
-  echo "The permission in .claude/settings.json holds a path on this computer."
+  echo "Double Take: install it once on this computer."
+  echo
+  echo "  cd \"$DOUBLE_TAKE\" && pnpm install && pnpm exec playwright install chromium"
+  echo
+  echo "Then fill in the Double Take section of $REPO_ROOT/.cptk/project-config.md:"
+  echo "  Site     The address of the site that runs this checkout"
+  echo "  Pages    A JSON list of pages. Leave it blank if Blast Radius has an Inventory"
+  echo "  Options  Such as --block-outside, if videos or chat windows make pages move"
+  echo
+  echo "Each ticket needs a site that runs its own worktree. Give its address with cptk-ticket --site."
+fi
+
+if [[ -n "$BLAST_RADIUS$DOUBLE_TAKE" ]]; then
+  echo
+  echo "The permissions in .claude/settings.json hold a path on this computer."
   echo "Check that you are happy to share it before you commit that file."
 fi
