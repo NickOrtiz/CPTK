@@ -157,7 +157,9 @@ To get it, you need Node 24 or later and pnpm:
 ```bash
 git clone https://github.com/NickOrtiz/BlastRadius.git
 cd BlastRadius && pnpm install
-``` To turn it on, run this in the project's main checkout:
+```
+
+To turn it on, run this in the project's main checkout:
 
 ```bash
 /path/to/cptk/scripts/cptk-init --blast-radius /path/to/blast-radius
