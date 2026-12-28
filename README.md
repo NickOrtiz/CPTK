@@ -72,6 +72,19 @@ It will not overwrite existing files.
 
 Edit `CLAUDE.md` and `.cptk/project-config.md` with the real project commands, architecture, and constraints. `project-config.md` stays local (it's under `.cptk/`) — if you want that documentation shared with your team, fold the relevant parts into `CLAUDE.md` instead, since that one is committed.
 
+### Setup checklist for Claude
+
+If you are Claude and someone asks you to set up a project with CPTK, work through this list in the project's main checkout:
+
+1. Look at the project before you change anything: its package manager, scripts, framework and existing `CLAUDE.md`.
+2. If it is a WordPress project, ask whether to use Blast Radius, and ask for the path to the tool if you do not have it. Do not ask for other projects.
+3. Run `cptk-init`. Add `--blast-radius <path>` if the answer was yes.
+4. Fill in `CLAUDE.md` and `.cptk/project-config.md` with commands that exist in the project. Leave a line blank if you do not know the answer. Do not guess.
+5. Put the same validation commands in `permissions.allow` in `.claude/settings.json`. Keep the `mcp__browser-*` entries.
+6. If Blast Radius is on, follow the inventory steps that `cptk-init` prints. The site must be running. Set `Inventory` only after the file exists.
+7. Check that `~/.claude/skills` and `~/.claude/agents` hold the CPTK files. If they are missing or out of date, say so and ask before you copy them.
+8. Report what you set up, what you left blank, and what the person still has to do. Do not commit unless they ask.
+
 ### Allow-list your validation commands
 
 `.claude/settings.json` ships with a few example `npm` entries. **Replace them with the project's actual validation commands** (the same ones you documented in `.cptk/project-config.md`) — different package manager, different script names, a Makefile target, `pytest`, `cargo test`, whatever the project really runs.
@@ -137,7 +150,15 @@ Some limits apply:
 
 ### Optional: Blast Radius
 
-Blast Radius is a separate tool that shows which WordPress pages a change can affect. CPTK works without it. `/start-ticket` runs it only when a project's `.cptk/project-config.md` gives its location:
+Blast Radius is a separate tool that shows which WordPress pages a change can affect. CPTK works without it. To turn it on, run this in the project's main checkout:
+
+```bash
+/path/to/cptk/scripts/cptk-init --blast-radius /path/to/blast-radius
+```
+
+This works for new projects and for projects that already use CPTK. It fills in `Tool` below, allows the command in `.claude/settings.json`, and prints the steps to make the page inventory. It keeps a `Tool` path that is already set.
+
+`/start-ticket` runs Blast Radius only when `.cptk/project-config.md` gives its location:
 
 ```markdown
 ## Blast Radius (optional)
@@ -146,9 +167,9 @@ Blast Radius is a separate tool that shows which WordPress pages a change can af
 - Inventory: /path/to/inventory.json
 ```
 
-`Inventory` is the site's saved page list. The Blast Radius README explains how to make one. Without it, the report shows what changed but cannot name pages.
+`Inventory` is the site's saved page list. Fill it in after you make one. Without it, the report shows what changed but cannot name pages.
 
-To stop approval prompts in unattended sessions, add the command to the project's `.claude/settings.json`, with your own path:
+The permission stops approval prompts in unattended sessions. It holds a path on your computer, so look at it before you commit `.claude/settings.json`:
 
 ```json
 "Bash(node \"/path/to/blast-radius/src/cli.ts\" analyze *)"

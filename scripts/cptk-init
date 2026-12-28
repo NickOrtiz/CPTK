@@ -1,6 +1,50 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+usage() {
+  echo "Usage: cptk-init [--blast-radius <path>]" >&2
+  echo >&2
+  echo "  --blast-radius <path>  Turn on the optional Blast Radius step. <path> is the" >&2
+  echo "                         folder that holds the Blast Radius repository." >&2
+}
+
+BLAST_RADIUS=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --blast-radius)
+      if [[ $# -lt 2 || -z "$2" ]]; then
+        usage
+        exit 1
+      fi
+      BLAST_RADIUS="${2/#\~/$HOME}"
+      shift 2
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "cptk-init: unknown argument: $1" >&2
+      usage
+      exit 1
+      ;;
+  esac
+done
+
+# Check everything before creating any file.
+if [[ -n "$BLAST_RADIUS" ]]; then
+  if [[ ! -f "$BLAST_RADIUS/src/cli.ts" ]]; then
+    echo "cptk-init: no Blast Radius tool in $BLAST_RADIUS (src/cli.ts is missing)." >&2
+    exit 1
+  fi
+  if ! command -v node >/dev/null 2>&1; then
+    echo "cptk-init: Blast Radius needs Node, and node is not on your PATH." >&2
+    exit 1
+  fi
+  BLAST_RADIUS="$(cd "$BLAST_RADIUS" && pwd)"
+fi
+
 TOOLKIT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 if ! git rev-parse --show-toplevel >/dev/null 2>&1; then
@@ -46,6 +90,55 @@ ensure_gitignore_entry() {
 
 ensure_gitignore_entry ".cptk/"
 
+# Fills in blank values only. It never replaces a value that someone already set.
+if [[ -n "$BLAST_RADIUS" ]]; then
+  node - "$BLAST_RADIUS" <<'JS'
+const fs = require("fs");
+const tool = process.argv[2];
+
+const config = ".cptk/project-config.md";
+const text = fs.readFileSync(config, "utf8");
+const lines = text.split("\n");
+const start = lines.findIndex((l) => /^## Blast Radius\b/.test(l));
+let inUse = tool;
+let message = `set:     Blast Radius in ${config}`;
+if (start === -1) {
+  fs.writeFileSync(config, `${text.trimEnd()}\n\n## Blast Radius (optional)\n\n- Tool: ${tool}\n- Inventory:\n`);
+} else {
+  const next = lines.findIndex((l, i) => i > start && /^## /.test(l));
+  const end = next === -1 ? lines.length : next;
+  const at = lines.findIndex((l, i) => i > start && i < end && /^- Tool:/.test(l));
+  const current = at === -1 ? "" : lines[at].slice("- Tool:".length).trim();
+  if (current) {
+    inUse = current;
+    message = current === tool ? `exists:  Blast Radius in ${config}` : `kept:    ${config} already uses Blast Radius at ${current}`;
+  } else {
+    if (at === -1) lines.splice(start + 1, 0, "", `- Tool: ${tool}`);
+    else lines[at] = `- Tool: ${tool}`;
+    fs.writeFileSync(config, lines.join("\n"));
+  }
+}
+console.log(message);
+
+const settings = ".claude/settings.json";
+const rule = `Bash(node "${inUse}/src/cli.ts" analyze *)`;
+try {
+  const json = JSON.parse(fs.readFileSync(settings, "utf8"));
+  json.permissions ??= {};
+  json.permissions.allow ??= [];
+  if (json.permissions.allow.includes(rule)) console.log(`exists:  Blast Radius permission in ${settings}`);
+  else {
+    json.permissions.allow.push(rule);
+    fs.writeFileSync(settings, `${JSON.stringify(json, null, 2)}\n`);
+    console.log(`added:   Blast Radius permission in ${settings}`);
+  }
+} catch (error) {
+  console.log(`WARNING: could not change ${settings} (${error.message}).`);
+  console.log(`         Add this to permissions.allow by hand: ${JSON.stringify(rule)}`);
+}
+JS
+fi
+
 echo
 echo "Initialized CPTK context in:"
 echo "  $REPO_ROOT"
@@ -64,3 +157,21 @@ echo "  4. Install the browsers for cross-browser checks (once per machine):"
 echo "       npx playwright install firefox webkit msedge"
 echo "     Chrome checks use your installed Google Chrome."
 echo "  5. Create a ticket with: $TOOLKIT_ROOT/scripts/cptk-ticket TICKET-ID short-name"
+
+if [[ -n "$BLAST_RADIUS" ]]; then
+  echo
+  echo "Blast Radius: make the page inventory, so that reports can name pages."
+  echo "Replace <site> with a short name, and use the site's own folder and address."
+  echo
+  echo "  cd \"$BLAST_RADIUS\" && pnpm install && mkdir -p .local/<site>"
+  echo "  collectors/local-app.sh \"<Local site folder>\" > .local/<site>/site.json"
+  echo "  node src/cli.ts inventory build --site .local/<site>/site.json \\"
+  echo "    --base-url <site address> --repo \"$REPO_ROOT\" --out .local/<site>"
+  echo
+  echo "The site must be running in Local. For other sites and for HTTPS, see the Blast Radius README."
+  echo "Then set Inventory in $REPO_ROOT/.cptk/project-config.md to:"
+  echo "  $BLAST_RADIUS/.local/<site>/inventory.json"
+  echo
+  echo "The permission in .claude/settings.json holds a path on this computer."
+  echo "Check that you are happy to share it before you commit that file."
+fi
