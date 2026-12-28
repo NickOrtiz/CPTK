@@ -45,6 +45,13 @@ Mirror these exact commands into `.claude/settings.json`'s `permissions.allow` (
 - Safari — `browser-safari` (Playwright WebKit, the engine behind Safari, not Safari itself)
 - Edge — `browser-edge`
 
+## Blast Radius (optional)
+
+Leave this blank if you do not use Blast Radius. `/start-ticket` then skips it.
+
+- Tool:
+- Inventory:
+
 ## Architecture notes
 
 - Key directories:

@@ -156,10 +156,15 @@ scaffold_ticket_file() {
   local title="$2"
   local file="$WORKTREE/.cptk/tickets/${id}.md"
 
+  # Branch names contain slashes and can contain &, which sed would treat as special.
+  local base
+  base="$(printf '%s' "$BASE_BRANCH" | sed -e 's/[\\/&]/\\&/g')"
+
   if [[ ! -e "$file" ]]; then
     sed \
       -e "s/{{TICKET_ID}}/${id}/g" \
       -e "s/{{TITLE}}/${title}/g" \
+      -e "s/{{BASE}}/${base}/g" \
       "$TOOLKIT_ROOT/templates/ticket-context.md" > "$file"
   fi
 

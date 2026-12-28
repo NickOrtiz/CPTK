@@ -135,6 +135,27 @@ Some limits apply:
 - **Chrome and Edge are only as current as your machine.** They use the installed branded browsers, so keep them updated.
 - **Firefox and WebKit follow the Playwright MCP version.** `.mcp.json` pins `@playwright/mcp@0.0.83`. Raise that version to get newer Firefox and WebKit builds, then run the install command again.
 
+### Optional: Blast Radius
+
+Blast Radius is a separate tool that shows which WordPress pages a change can affect. CPTK works without it. `/start-ticket` runs it only when a project's `.cptk/project-config.md` gives its location:
+
+```markdown
+## Blast Radius (optional)
+
+- Tool: /path/to/blast-radius
+- Inventory: /path/to/inventory.json
+```
+
+`Inventory` is the site's saved page list. The Blast Radius README explains how to make one. Without it, the report shows what changed but cannot name pages.
+
+To stop approval prompts in unattended sessions, add the command to the project's `.claude/settings.json`, with your own path:
+
+```json
+"Bash(node \"/path/to/blast-radius/src/cli.ts\" analyze *)"
+```
+
+Tickets record the branch they started from on a `Base` line, which `cptk-ticket` fills in. For a ticket made before this line existed, add it by hand: `- Base: develop`.
+
 ## Create a ticket worktree
 
 ```bash
@@ -273,6 +294,9 @@ Performs an independent review against the ticket and current diff. Writes `.cpt
 
 ### /validate
 Runs the project's documented validation commands and reports failures clearly.
+
+### /blast-radius (optional)
+Lists the WordPress pages a ticket can affect and gives QA a short checklist. It needs the separate Blast Radius tool. Projects that do not set it up are not affected (see [Optional: Blast Radius](#optional-blast-radius)).
 
 ### /integrate
 Helps integrate already-reviewed ticket branches. It does not push, force-push, or delete branches.
